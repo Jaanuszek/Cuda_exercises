@@ -50,3 +50,10 @@ Matrix multiplication with different variants:
 Implemented also Matrix-vector multiplication.
 
 These kernels has zero optimization (didnt touch shared memory yet :()
+
+
+### Cuda Device query
+
+[cuda_query](exercises/cuda_query)
+
+Convenient feature to query informations about your GPU (warp sizes, max treads per block, clock rate etc.)
