@@ -49,7 +49,11 @@ Matrix multiplication with different variants:
 
 Implemented also Matrix-vector multiplication.
 
-These kernels has zero optimization (didnt touch shared memory yet :()
+~~These kernels has zero optimization (didnt touch shared memory yet :()~~
+
+> [Update 03.12.2026]
+
+Added Matrix multiplication with shared memory. TODO add boundaries to be able to multiply not only square matrices.
 
 
 ### Cuda Device query
