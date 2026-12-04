@@ -13,6 +13,7 @@ target_sources(
         include
       FILES
         include/cuda_common.cuh
+        include/helper_functions.cuh
 )
 
 target_include_directories(
