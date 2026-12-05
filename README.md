@@ -53,7 +53,7 @@ Implemented also Matrix-vector multiplication.
 
 > [Update 03.12.2026]
 
-Added Matrix multiplication with shared memory. TODO add boundaries to be able to multiply not only square matrices.
+Added Matrix multiplication with shared memory. Now Kernel is able to multiple not only square matrices.
 
 
 ### Cuda Device query
