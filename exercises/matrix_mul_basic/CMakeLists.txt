@@ -51,11 +51,11 @@ target_include_directories(
 
 add_executable(${PROJECT_NAME})
 
-# target_compile_options(${PROJECT_NAME} PRIVATE
-    # $<$<COMPILE_LANGUAGE:CUDA>:-lineinfo;-G;-g>
-    # $<$<COMPILE_LANGUAGE:CUDA>:-lineinfo>
-    # $<$<COMPILE_LANGUAGE:CXX>:-g;-O0>
-# )
+ target_compile_options(${PROJECT_NAME} PRIVATE
+     $<$<COMPILE_LANGUAGE:CUDA>:-lineinfo;-G;-g>
+     $<$<COMPILE_LANGUAGE:CUDA>:-lineinfo>
+     $<$<COMPILE_LANGUAGE:CXX>:-g;-O0>
+ )
 
 target_sources(${PROJECT_NAME}
   PRIVATE

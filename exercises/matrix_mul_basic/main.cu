@@ -8,14 +8,14 @@
 #include "helper_functions.cuh"
 #include "cuda_common.cuh"
 
-constexpr int J = 4;
-constexpr int K = 9;
-constexpr int L = 6;
+constexpr int J = 3;
+constexpr int K = 4;
+constexpr int L = 1024;
 constexpr int SIZE_M = J * K;
 constexpr int SIZE_N = K * L;
 constexpr int SIZE_OUT = J * L;
 
-constexpr int TILE_WIDTH = 32;
+constexpr int TILE_WIDTH = 16;
 
 // j - Height of M, Height of out
 // k - Width of M, Height of N
@@ -89,7 +89,10 @@ __global__ void mat_mul_vec(const float* M, const float* vec, float* out, int N)
    }
 }
 
-__global__ void mat_mul_shared(const float* M, const float* N, float* out, int width, int height)
+// J - Height of M, Height of Out
+// K - Width of M, Height of N
+// L - Width of N, Width of Out
+__global__ void mat_mul_shared(const float* M, const float* N, float* out, const int J, const int K, const int L)
 {
     __shared__ float Mds[TILE_WIDTH][TILE_WIDTH];
     __shared__ float Nds[TILE_WIDTH][TILE_WIDTH];
@@ -103,17 +106,17 @@ __global__ void mat_mul_shared(const float* M, const float* N, float* out, int w
     int Col = bx * TILE_WIDTH + tx;
 
     float pValue = 0.0f;
-    for(int ph = 0; ph < ceil(TILE_WIDTH / (float)width); ph++)
+    for(int ph = 0; ph < ceil(K / (float)TILE_WIDTH ); ph++)
     {
-        if((Row < width) && (ph * TILE_WIDTH + tx) < width)
-            Mds[ty][tx] = M[Row * width + tx + ph * TILE_WIDTH];
+        if((Row < J) && (ph * TILE_WIDTH + tx) < K)
+            Mds[ty][tx] = M[Row * K + tx + ph * TILE_WIDTH];
         else
-            Mds[ty][tx] = 0;
+            Mds[ty][tx] = 0.0f;
 
-        if((Col < width) && (ph * TILE_WIDTH + ty) < width)
-            Nds[ty][tx] = N[(ph * TILE_WIDTH + ty) * width + Col];
+        if((Col < L) && (ph * TILE_WIDTH + ty) < K)
+            Nds[ty][tx] = N[(ph * TILE_WIDTH + ty) * L + Col];
         else
-            Nds[ty][tx] = 0;
+            Nds[ty][tx] = 0.0f;
 
         __syncthreads();
 
@@ -123,8 +126,8 @@ __global__ void mat_mul_shared(const float* M, const float* N, float* out, int w
         }
         __syncthreads();
     }
-    if(Row < width || Col < width)
-        out[Row * width + Col] = pValue;
+    if((Row < J) && (Col < L))
+        out[Row * L + Col] = pValue;
 }
 
 std::array<float, SIZE_OUT> CPU_mat_mul(const std::vector<float>& M, const std::vector<float>& N, const int J, const int K, const int L)
@@ -186,15 +189,15 @@ int main()
 
     // ==== CPU version
     std::array<float, SIZE_OUT> CPU_res = CPU_mat_mul(M_H, N_H, J, K, L);
-    std::cout << "CPU version\n";
-    for(int j = 0 ; j < SIZE_OUT; j++)
-    {
-        if(j != 0 && j % L == 0)
-            std::cout << "\n";
-
-        std::cout << CPU_res[j] << " ";
-    }
-    std::cout << std::endl;
+//     std::cout << "CPU version\n";
+//     for(int j = 0 ; j < SIZE_OUT; j++)
+//     {
+//         if(j != 0 && j % L == 0)
+//             std::cout << "\n";
+//
+//         std::cout << CPU_res[j] << " ";
+//     }
+//     std::cout << std::endl;
 
 //     std::cout << "========= M ====== \n";
 //     for(int j = 0 ; j < SIZE; j++)
@@ -232,15 +235,15 @@ int main()
     // cudaPtr<float> out_d_1r = make_cuda_unique<float>(SIZE);
     // cudaPtr<float> out_d_1c = make_cuda_unique<float>(SIZE);
     // cudaPtr<float> out_vec_d = make_cuda_unique<float>(WIDTH);
-    // cudaPtr<float> out_shared_d = make_cuda_unique<float>(SIZE);
+    cudaPtr<float> out_shared_d = make_cuda_unique<float>(SIZE_OUT);
 
     CUDA_CHECK(cudaMemcpy(M_d.get(), M_H.data(), SIZE_M * sizeof(float), cudaMemcpyHostToDevice));
     CUDA_CHECK(cudaMemcpy(N_d.get(), N_H.data(), SIZE_N * sizeof(float) , cudaMemcpyHostToDevice));
 
-    dim3 tpb(32,32,1);
+    dim3 tpb(TILE_WIDTH,TILE_WIDTH,1);
     dim3 blockSize(
-        (J + tpb.x - 1) / tpb.x,
-        (L + tpb.y - 1) / tpb.y,
+        (L + tpb.x - 1) / tpb.x,
+        (J + tpb.y - 1) / tpb.y,
         1
     );
 
@@ -263,20 +266,9 @@ int main()
     std::vector<float> out_h(SIZE_OUT);
     CUDA_CHECK(cudaMemcpy(out_h.data(), out_d.get(), SIZE_OUT* sizeof(float), cudaMemcpyDeviceToHost));
 
-    std::cout << "res: 1o";
-    for(int j = 0 ; j < SIZE_OUT; j++)
-    {
-        if(j % L == 0)
-            std::cout << "\n";
+    // printMatrix<float>(out_h, L);
 
-        std::cout << out_h[j] << " ";
-    }
-    std::cout << std::endl;
-
-    if(!checkGpuRes(CPU_res, out_h))
-    {
-        std::cout << "Different result in: 1o!\n";
-    }
+    assert(checkGpuRes(CPU_res, out_h));
 
 //     mat_mul_1row<<<blockSize, tpb>>>(M_d.get(), N_d.get(), out_d_1r.get(), WIDTH, HEIGHT);
 //     CUDA_KERNEL_CHECK();
@@ -284,31 +276,11 @@ int main()
 //     std::vector<float> out_h_1r(SIZE);
 //     CUDA_CHECK(cudaMemcpy(out_h_1r.data(), out_d_1r.get(), SIZE * sizeof(float), cudaMemcpyDeviceToHost));
 
-//     std::cout << "res: 1r";
-//     for(int j = 0 ; j < SIZE; j++)
-//     {
-//         if(j % WIDTH == 0)
-//             std::cout << "\n";
-//
-//         std::cout << out_h_1r[j] << " ";
-//     }
-//     std::cout << std::endl;
-
 //     mat_mul_1col<<<blockSize, tpb>>>(M_d.get(), N_d.get(), out_d_1c.get(), WIDTH, HEIGHT);
 //     CUDA_KERNEL_CHECK();
 //
 //     std::vector<float> out_h_1c(SIZE);
 //     CUDA_CHECK(cudaMemcpy(out_h_1c.data(), out_d_1c.get(), SIZE * sizeof(float), cudaMemcpyDeviceToHost));
-
-//     std::cout << "res: 1c";
-//     for(int j = 0 ; j < SIZE; j++)
-//     {
-//         if(j % WIDTH == 0)
-//             std::cout << "\n";
-//
-//         std::cout << out_h_1c[j] << " ";
-//     }
-//     std::cout << std::endl;
 
 //     mat_mul_vec<<<blockSize, tpb>>>(M_d.get(), vec_h.data(), out_vec_d.get(), WIDTH);
 //     CUDA_KERNEL_CHECK();
@@ -316,43 +288,26 @@ int main()
 //     std::vector<float> vec_out_h(WIDTH);
 //     CUDA_CHECK(cudaMemcpy(vec_out_h.data(), out_vec_d.get(), WIDTH * sizeof(float), cudaMemcpyDeviceToHost));
 
-//     std::cout << "res: vec";
-//     for(int j = 0 ; j < WIDTH; j++)
-//     {
-//         if(j % WIDTH == 0)
-//             std::cout << "\n";
-//
-//         std::cout << vec_out_h[j] << " ";
-//     }
-//     std::cout << std::endl;
-
     // shared memory
 
-//     cudaEvent_t start_shared, stop_shared;
-//     cudaEventCreate(&start_shared);
-//     cudaEventCreate(&stop_shared);
-//
-//     cudaEventRecord(start_shared);
-//     mat_mul_shared<<<blockSize, tpb>>>(M_d.get(), N_d.get(), out_shared_d.get(), WIDTH, HEIGHT);
-//     cudaEventRecord(stop_shared);
-//
-//     cudaEventSynchronize(stop_shared);
-//     float milliseconds_shared = 0;
-//     cudaEventElapsedTime(&milliseconds_shared, start_shared, stop_shared);
-//     std::cout << "Mat mul execution time with shared mem: " << milliseconds_shared << std::endl;
-//
-//     CUDA_KERNEL_CHECK();
-//
-//     std::vector<float> shared_out_h(SIZE);
-//     CUDA_CHECK(cudaMemcpy(shared_out_h.data(), out_shared_d.get(), SIZE * sizeof(float), cudaMemcpyDeviceToHost));
-//     std::cout << "res: shared:";
-//     for(int j = 0 ; j < SIZE ; j++)
-//     {
-//         if(j % WIDTH == 0)
-//             std::cout << "\n";
-//
-//         std::cout << shared_out_h[j] << " ";
-//     }
-//     std::cout << std::endl;
+    cudaEvent_t start_shared, stop_shared;
+    cudaEventCreate(&start_shared);
+    cudaEventCreate(&stop_shared);
+
+    cudaEventRecord(start_shared);
+    mat_mul_shared<<<blockSize, tpb>>>(M_d.get(), N_d.get(), out_shared_d.get(), J, K, L);
+    cudaEventRecord(stop_shared);
+
+    cudaEventSynchronize(stop_shared);
+    float milliseconds_shared = 0;
+    cudaEventElapsedTime(&milliseconds_shared, start_shared, stop_shared);
+    std::cout << "Mat mul execution time with shared mem: " << milliseconds_shared << std::endl;
+
+    CUDA_KERNEL_CHECK();
+
+    std::vector<float> shared_out_h(SIZE_OUT);
+    CUDA_CHECK(cudaMemcpy(shared_out_h.data(), out_shared_d.get(), SIZE_OUT * sizeof(float), cudaMemcpyDeviceToHost));
+    // printMatrix<float>(shared_out_h, L);
+    assert(checkGpuRes(CPU_res, shared_out_h));
 
 }
