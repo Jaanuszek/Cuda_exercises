@@ -40,7 +40,7 @@ This task creates a blurry image simply by calculating the average of pixel valu
 
 ### Matrix Multiplication Basic
 
-[matrix_mul_basic](exercises/matrix_mul_basic)
+[matrix_mul_basic](exercises/matrix_mul)
 
 Matrix multiplication with different variants:
 - One thread computes one output

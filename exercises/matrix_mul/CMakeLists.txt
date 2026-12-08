@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.28)
 
-project(MAT_MUL_BASIC C CXX CUDA)
+project(MAT_MUL C CXX CUDA)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -28,7 +28,15 @@ target_sources(
       BASE_DIRS
         include
       FILES
-        include/abcd.cuh
+        include/constants.cuh
+        include/mat_mul_cpu.h
+        include/mat_mul_basic.cuh
+        include/mat_mul_shared.cuh
+)
+
+target_compile_options(${INCLUDE_LIB} PRIVATE
+    $<$<COMPILE_LANGUAGE:CUDA>:-lineinfo;-O3>
+    $<$<COMPILE_LANGUAGE:CXX>:-g;-O0>
 )
 
 add_library(${EXTERNAL_LIB} INTERFACE)
@@ -51,11 +59,10 @@ target_include_directories(
 
 add_executable(${PROJECT_NAME})
 
- target_compile_options(${PROJECT_NAME} PRIVATE
-     $<$<COMPILE_LANGUAGE:CUDA>:-lineinfo;-G;-g>
-     $<$<COMPILE_LANGUAGE:CUDA>:-lineinfo>
-     $<$<COMPILE_LANGUAGE:CXX>:-g;-O0>
- )
+target_compile_options(${PROJECT_NAME} PRIVATE
+    $<$<COMPILE_LANGUAGE:CUDA>:-lineinfo;-O3>
+    $<$<COMPILE_LANGUAGE:CXX>:-g;-O0>
+)
 
 target_sources(${PROJECT_NAME}
   PRIVATE

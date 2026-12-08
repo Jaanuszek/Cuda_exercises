@@ -52,8 +52,7 @@ target_include_directories(
 add_executable(${PROJECT_NAME})
 
 # target_compile_options(${PROJECT_NAME} PRIVATE
-    # $<$<COMPILE_LANGUAGE:CUDA>:-lineinfo;-G;-g>
-    # $<$<COMPILE_LANGUAGE:CUDA>:-lineinfo>
+    # $<$<COMPILE_LANGUAGE:CUDA>:-lineinfo;-O3>
     # $<$<COMPILE_LANGUAGE:CXX>:-g;-O0>
 # )
 
