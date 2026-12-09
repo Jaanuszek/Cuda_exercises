@@ -7,4 +7,4 @@ constexpr int SIZE_M = J * K;
 constexpr int SIZE_N = K * L;
 constexpr int SIZE_OUT = J * L;
 
-constexpr int TILE_WIDTH = 16;
+constexpr int TILE_WIDTH = 32;

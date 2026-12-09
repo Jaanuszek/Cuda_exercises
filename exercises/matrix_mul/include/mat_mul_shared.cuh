@@ -53,7 +53,8 @@ __global__ void mat_mul_shared(const float* M, const float* N, float* out, const
 __global__ void mat_mul_corner_turning(const float* M, const float* N, float* out, const int J, const int K, const int L)
 {
     __shared__ float Mds[TILE_WIDTH][TILE_WIDTH];
-    __shared__ float Nds[TILE_WIDTH][TILE_WIDTH];
+    // Add +1 to eliminate bank conflicts
+    __shared__ float Nds[TILE_WIDTH][TILE_WIDTH + 1];
 
     int bx = blockIdx.x;
     int by = blockIdx.y;
@@ -70,6 +71,9 @@ __global__ void mat_mul_corner_turning(const float* M, const float* N, float* ou
             // tx - columns
             // ty - rows
             // idx = row * K + col
+            //
+            // There is no bank conflict, since consecutive threads will read data from consecutive banks
+            // thread 0 - bank 0, thread 1 - bank 1 etc...
             Mds[ty][tx] = M[Row * K + tx + ph * TILE_WIDTH];
         else
             Mds[ty][tx] = 0.0f;
@@ -80,6 +84,15 @@ __global__ void mat_mul_corner_turning(const float* M, const float* N, float* ou
             // tx - rows
             // idx = col * k + row
             // Nds[tx][ty] - matrix transposition to row-major
+            //
+            // Here we have bank conflicts,
+            // consecutive thrteads access addressess separated
+            // by TILE_WIDTH floats, this causes a TILE_WIDTH-way bank conflict
+            // when TILE_WIDTH = 32
+            //
+            // Adding +1 changes the stride to TILE_WIDTH + 1
+            // and eliminates the bank conflict
+            // thread 0 - bank 0, thread 1 - bank 1 etc...
             Nds[tx][ty] = N[(bx * TILE_WIDTH + ty) * K + ph * TILE_WIDTH + tx];
         else
             Nds[tx][ty] = 0.0f;

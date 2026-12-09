@@ -32,6 +32,7 @@ target_sources(
         include/mat_mul_cpu.h
         include/mat_mul_basic.cuh
         include/mat_mul_shared.cuh
+        include/vec_add.cuh
 )
 
 target_compile_options(${INCLUDE_LIB} PRIVATE
